@@ -1,0 +1,41 @@
+@startuml
+title Activity Diagram - Pengiriman (Pramuniaga)
+caption Modul Pengiriman - Pengecekan dan pembaruan status pengiriman pesanan (Owner hanya pantau)
+
+|Pramuniaga|
+start
+:Buka daftar pengiriman;
+if (Pilih pengiriman?) then (ya)
+    :Buka detail pengiriman;
+    :Lihat status saat ini (Pending / Diproses / Dikirim / Selesai);
+    :Pilih status tujuan berikutnya sesuai urutan;
+    :Isi nama kurir (opsional);
+    :klik tombol Perbarui Status;
+else (tidak)
+    stop
+endif
+
+|Sistem|
+if (Transisi status diperbolehkan?) then (ya)
+    :Perbarui status + nama kurir;
+    :Tampilkan pesan sukses;
+    |Pramuniaga|
+    :Lihat detail pengiriman terbaru;
+    if (Status sudah Selesai?) then (ya)
+        stop
+    else (tidak)
+        stop
+    endif
+else (tidak diperbolehkan)
+    if (Status sudah Selesai?) then (ya)
+        :Pesan "Status tidak dapat diubah lagi";
+        stop
+    else (lompat urutan)
+        :Pesan "Status tidak dapat diubah dari X ke Y";
+        |Pramuniaga|
+        :Pilih status urutan yang benar;
+        stop
+    endif
+endif
+
+@enduml

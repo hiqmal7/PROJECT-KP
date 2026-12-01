@@ -1,0 +1,56 @@
+@startuml
+title Activity Diagram - Kelola Pengguna (Owner)
+caption Modul Owner - Manajemen akun Kasir, Pramuniaga, dan Owner
+
+|Owner|
+start
+:Buka menu "Kelola Pengguna";
+:Cari user (pencarian nama / email);
+if (Pilih aksi?) then (Tambah akun)
+    :Isi nama, email, role, dan password;
+    |Sistem|
+    if (Email unik & data valid?) then (ya)
+        :Simpan akun baru;
+        |Owner|
+        stop
+    else (tidak)
+        :Tampilkan pesan validasi;
+        |Owner|
+        stop
+    endif
+elseif (Edit / Reset password) then (ya)
+    |Owner|
+    :Ubah nama/email/role;
+    if (Isi password baru?) then (ya)
+        :Input & konfirmasi password baru;
+        |Sistem|
+        :Perbarui data + password;
+        |Owner|
+        stop
+    else (tidak / kosong)
+        |Sistem|
+        :Perbarui data (password tetap);
+        |Owner|
+        stop
+    endif
+elseif (Nonaktifkan) then (ya)
+    |Owner|
+    if (Akun sendiri?) then (ya)
+        |Sistem|
+        :Tampilkan pesan "Tidak dapat menonaktifkan akun sendiri";
+        |Owner|
+        stop
+    else (akun lain)
+        |Sistem|
+        :Set is_active = false (soft);
+        |Owner|
+        stop
+    endif
+else (Aktifkan)
+    |Sistem|
+    :Set is_active = true;
+    |Owner|
+    stop
+endif
+
+@enduml

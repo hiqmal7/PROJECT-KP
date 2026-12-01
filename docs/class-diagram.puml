@@ -1,0 +1,373 @@
+@startuml "Class Diagram — KAS-SAWARGI"
+title Class Diagram — Sistem Aplikasi KAS-SAWARGI\nToko Bangunan Sawargi Jaya
+
+skinparam backgroundColor white
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam linetype ortho
+
+skinparam class {
+  BackgroundColor #F6F5F2
+  BorderColor #282C4A
+  ArrowColor #282C4A
+  FontColor #1B1B18
+  HeaderBackgroundColor #282C4A
+  HeaderFontColor #FFFFFF
+}
+
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #282C4A
+  FontColor #282C4A
+}
+
+' ============================================================
+' ENUMERASI
+' ============================================================
+package "Enums" as Enums {
+
+  enum Role {
+    +Owner
+    +Kasir
+    +Pramuniaga
+    --
+    +isOwner() : bool
+    +isKasir() : bool
+    +isPramuniaga() : bool
+  }
+
+  enum DeliveryStatus {
+    +Pending = "pending"
+    +Diproses = "diproses"
+    +Dikirim = "dikirim"
+    +Selesai = "selesai"
+    --
+    +canTransitionTo(next) : bool
+    note right
+      Alur wajib:
+      pending → diproses
+      → dikirim → selesai
+    end note
+  }
+
+  enum DeliveryType {
+    +Diambil = "diambil"
+    +Dikirim = "dikirim"
+  }
+
+  enum StockMovementType {
+    +In = "in"
+    +Out = "out"
+    +Rusak = "rusak"
+    +Hilang = "hilang"
+    --
+    +label() : string
+    +badgeVariant() : string
+    +isIncoming() : bool
+    +isDamageOrLoss() : bool
+  }
+}
+
+' ============================================================
+' MODEL / ENTITAS
+' ============================================================
+package "Models" as Models {
+
+  class User {
+    +id : int
+    +name : string
+    +email : string
+    +password : string
+    +role : Role
+    +is_active : bool
+    +remember_token : string
+    +created_at : datetime
+    +updated_at : datetime
+    --
+    +isOwner() : bool
+    +isKasir() : bool
+    +isPramuniaga() : bool
+    +transactions() : HasMany
+    +stockIns() : HasMany
+    +stockMovements() : HasMany
+    +damagedItems() : HasMany
+  }
+
+  class Category {
+    +id : int
+    +name : string
+    +description : ?string
+    +created_at : datetime
+    +updated_at : datetime
+    --
+    +products() : HasMany
+  }
+
+  class Supplier {
+    +id : int
+    +name : string
+    +phone : ?string
+    +address : ?string
+    +created_at : datetime
+    +updated_at : datetime
+    --
+    +stockIns() : HasMany
+    +products() : HasMany
+  }
+
+  class Product {
+    +id : int
+    +category_id : int
+    +supplier_id : ?int
+    +name : string
+    +stock : int
+    +damaged_stock : int
+    +safety_stock_limit : int
+    +minimum_stock : int
+    +price : decimal(15,2)
+    +unit : string
+    +is_active : bool
+    +created_at : datetime
+    +updated_at : datetime
+    --
+    +UNITS : string[] {static}
+    +category() : BelongsTo
+    +supplier() : BelongsTo
+    +transactionDetails() : HasMany
+    +stockInDetails() : HasMany
+    +stockMovements() : HasMany
+    +damagedItems() : HasMany
+    +scopeActive() : Builder
+    +scopeCriticalStock() : Builder
+    +scopeLowStock() : Builder
+    +isStockCritical() : bool
+    +isLowStock() : bool
+    +stockStatus() : string
+    --
+    note right
+      stockStatus():
+      habis | menipis | aman
+    end note
+  }
+
+  class Transaction {
+    +id : int
+    +user_id : int
+    +invoice_number : string
+    +total_price : decimal(15,2)
+    +payment_method : string
+    +delivery_type : DeliveryType
+    +picked_up_at : ?datetime
+    +created_at : datetime
+    +updated_at : datetime
+    --
+    +isDiambil() : bool
+    +isPickedUp() : bool
+    +paymentMethodLabel() : string
+    +user() : BelongsTo
+    +details() : HasMany
+    +delivery() : HasOne
+    --
+    note right
+      payment_method:
+      cash | transfer
+      | qris | bon
+    end note
+  }
+
+  class TransactionDetail {
+    +id : int
+    +transaction_id : int
+    +product_id : int
+    +quantity : int
+    +price : decimal(15,2)
+    +subtotal : decimal(15,2)
+    +created_at : datetime
+    +updated_at : datetime
+    --
+    +transaction() : BelongsTo
+    +product() : BelongsTo
+  }
+
+  class Delivery {
+    +id : int
+    +transaction_id : int
+    +recipient_name : string
+    +delivery_address : string
+    +driver_name : ?string
+    +status : DeliveryStatus
+    +created_at : datetime
+    +updated_at : datetime
+    --
+    +transaction() : BelongsTo
+  }
+
+  class StockIn {
+    +id : int
+    +supplier_id : int
+    +user_id : int
+    +invoice_number : string
+    +total_items : int
+    +created_at : datetime
+    +updated_at : datetime
+    --
+    +supplier() : BelongsTo
+    +user() : BelongsTo
+    +details() : HasMany
+  }
+
+  class StockInDetail {
+    +id : int
+    +stock_in_id : int
+    +product_id : int
+    +quantity : int
+    +price : decimal(15,2)
+    +subtotal : decimal(15,2)
+    +created_at : datetime
+    +updated_at : datetime
+    --
+    +stockIn() : BelongsTo
+    +product() : BelongsTo
+  }
+
+  class StockMovement {
+    +id : int
+    +product_id : int
+    +user_id : int
+    +type : StockMovementType
+    +quantity : int
+    +stock_before : int
+    +stock_after : int
+    +reference_type : ?string
+    +reference_id : ?int
+    +note : ?string
+    +created_at : datetime
+    +updated_at : datetime
+    --
+    +product() : BelongsTo
+    +user() : BelongsTo
+    +reference() : MorphTo
+    --
+    note right
+      reference polymorphic:
+      StockInDetail (in)
+      TransactionDetail (out)
+    end note
+  }
+
+  class DamagedItem {
+    +id : int
+    +product_id : int
+    +user_id : int
+    +stock_movement_id : ?int
+    +type : StockMovementType
+    +quantity : int
+    +stock_before : int
+    +stock_after : int
+    +notes : string
+    +created_at : datetime
+    +updated_at : datetime
+    --
+    +product() : BelongsTo
+    +user() : BelongsTo
+    +stockMovement() : BelongsTo
+    --
+    note right
+      type hanya:
+      rusak | hilang
+    end note
+  }
+}
+
+' ============================================================
+' LAYANAN (SERVICES)
+' ============================================================
+package "Services" as Services {
+
+  class StockService {
+    +increase(product, qty, user, reference) : StockMovement
+    +decrease(product, qty, user, reference) : StockMovement
+    +recordDamage(product, qty, user, type, note) : StockMovement
+    --
+    -record(product, user, reference, type, qty, before, after) : StockMovement
+    --
+    note right
+      WAJIB dipanggil di dalam
+      DB::transaction().
+      lockForUpdate() pada
+      baris produk.
+    end note
+  }
+
+  class StockSummaryService {
+    +getSummary() : array
+    +getLowStockProducts(?limit) : Collection
+    --
+    note right
+      available, damaged,
+      low_stock_count,
+      percentage_damaged
+    end note
+  }
+}
+
+' ============================================================
+' RELASI ENTITAS
+' ============================================================
+User "1" *-- "*" Transaction : user_id
+User "1" *-- "*" StockIn : user_id
+User "1" *-- "*" StockMovement : user_id
+User "1" *-- "*" DamagedItem : user_id
+
+Category "1" *-- "*" Product : category_id
+Supplier "1" *-- "*" Product : supplier_id
+Supplier "1" *-- "*" StockIn : supplier_id
+
+Transaction "1" *-- "*" TransactionDetail : transaction_id
+Transaction "1" *-- "0..1" Delivery : transaction_id
+
+Product "1" *-- "*" TransactionDetail : product_id
+Product "1" *-- "*" StockInDetail : product_id
+Product "1" *-- "*" StockMovement : product_id
+Product "1" *-- "*" DamagedItem : product_id
+
+StockIn "1" *-- "*" StockInDetail : stock_in_id
+
+StockMovement "1" *-- "0..1" DamagedItem : stock_movement_id
+
+' Referensi polymorphic (dashed = dinamis)
+StockMovement ..> StockInDetail : reference (in)
+StockMovement ..> TransactionDetail : reference (out)
+
+' ============================================================
+' RELASI LAYANAN
+' ============================================================
+StockService ..> Product : kelola stok
+StockService ..> StockMovement : catat mutasi
+StockService ..> StockMovementType : tipe mutasi
+StockSummaryService ..> Product : ringkasan
+StockSummaryService ..> StockMovement : hitung rusak
+
+' ============================================================
+' RELASI ENUM → MODEL
+' ============================================================
+User --> Role : role
+Transaction --> DeliveryType : delivery_type
+Delivery --> DeliveryStatus : status
+StockMovement --> StockMovementType : type
+DamagedItem --> StockMovementType : type
+
+' ============================================================
+' CATATAN ATURAN BISNIS
+' ============================================================
+note bottom of Models
+  **Aturan bisnis inti**
+  1. Harga & total transaksi dihitung ulang dari database (tidak dipercaya dari client).
+  2. Perubahan stok hanya melalui StockService (lockForUpdate + transaksi DB).
+  3. Barang rusak menambah damaged_stock; barang hilang tidak.
+  4. Status pengiriman hanya boleh maju satu langkah (state machine).
+  5. Soft-delete: produk & user dinonaktifkan (is_active = false), bukan dihapus permanen.
+end note
+
+@enduml

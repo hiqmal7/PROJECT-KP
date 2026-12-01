@@ -1,0 +1,122 @@
+@startuml
+' === Konfigurasi ===
+skinparam backgroundColor white
+skinparam rectangle {
+  BackgroundColor #F6F5F2
+  BorderColor #282C4A
+}
+skinparam actorStyle awesome
+skinparam usecase {
+  BackgroundColor #FFFFFF
+  BorderColor #282C4A
+  ArrowColor #282C4A
+}
+left to right direction
+
+' === Aktor ===
+actor "Pengguna Terautentikasi" as Auth
+actor "Kasir" as Kasir
+actor "Pramuniaga" as Pramuniaga
+actor "Owner" as Owner
+
+Kasir --|> Auth
+Pramuniaga --|> Auth
+Owner --|> Auth
+
+' === Batasan Sistem ===
+rectangle "Sistem Aplikasi KAS-SAWARGI\nToko Bangunan Sawargi Jaya" {
+
+  ' --- Umum ---
+  usecase "Masuk (Login)" as UC_Login
+  usecase "Keluar (Logout)" as UC_Logout
+  usecase "Melihat Dashboard" as UC_Dashboard
+
+  ' --- Kasir ---
+  usecase "Membuat Transaksi Penjualan (POS)" as UC_Trx
+  usecase "Mengisi Data Pengiriman" as UC_DeliveryForm
+  usecase "Mengurangi Stok & Mencatat Mutasi Keluar" as SYS_Decrease
+  usecase "Melihat Riwayat Transaksi Sendiri" as UC_TrxIndex
+  usecase "Melihat Detail Transaksi" as UC_TrxShow
+  usecase "Mencetak Struk (80mm)" as UC_Receipt
+
+  ' --- Pramuniaga ---
+  usecase "Mencatat Barang Masuk" as UC_StockIn
+  usecase "Menambah Stok & Mencatat Mutasi Masuk" as SYS_Increase
+  usecase "Melihat Riwayat Barang Masuk" as UC_StockInIndex
+  usecase "Melihat Detail Barang Masuk" as UC_StockInShow
+  usecase "Memperbarui Status Pengiriman" as UC_DeliveryStatus
+  usecase "Melihat Pengiriman" as UC_DeliveryView
+  usecase "Melihat Riwayat Mutasi Stok" as UC_Movement
+
+  ' --- Owner ---
+  usecase "Mengelola Data Produk" as UC_ManageProduct
+  usecase "Mengelola Data Kategori" as UC_ManageCategory
+  usecase "Mengelola Data Supplier" as UC_ManageSupplier
+  usecase "Melihat Laporan Penjualan" as UC_RepSales
+  usecase "Melihat Laporan Stok" as UC_RepInventory
+  usecase "Melihat Laporan Mutasi Stok" as UC_RepMovement
+  usecase "Melihat Laporan Pengiriman" as UC_RepDelivery
+}
+
+' === Relasi Pengguna Terautentikasi ===
+Auth --> UC_Login
+Auth --> UC_Logout
+Auth --> UC_Dashboard
+
+' === Relasi Kasir ===
+Kasir --> UC_Trx
+Kasir --> UC_TrxIndex
+Kasir --> UC_TrxShow
+
+' Detail transaksi: kasir pemilik atau Owner
+Owner --> UC_TrxShow
+
+UC_Trx ..> UC_DeliveryForm : <<extend>>\njika jenis = dikirim
+UC_Trx ..> SYS_Decrease : <<include>>
+UC_TrxShow ..> UC_Receipt : <<extend>>
+
+' === Relasi Pramuniaga ===
+Pramuniaga --> UC_StockIn
+Pramuniaga --> UC_StockInIndex
+Pramuniaga --> UC_StockInShow
+Pramuniaga --> UC_DeliveryStatus
+Pramuniaga --> UC_DeliveryView
+Pramuniaga --> UC_Movement
+
+UC_StockIn ..> SYS_Increase : <<include>>
+
+' === Relasi Owner ===
+Owner --> UC_ManageProduct
+Owner --> UC_ManageCategory
+Owner --> UC_ManageSupplier
+Owner --> UC_RepSales
+Owner --> UC_RepInventory
+Owner --> UC_RepMovement
+Owner --> UC_RepDelivery
+
+' Owner boleh memantau (tanpa mengubah) operasional
+Owner --> UC_StockInIndex
+Owner --> UC_StockInShow
+Owner --> UC_DeliveryView
+Owner --> UC_Movement
+
+' === Catatan Aturan Bisnis ===
+note right of UC_DeliveryStatus
+  Alur status wajib :
+  pending -> diproses
+  -> dikirim -> selesai.
+  Nama driver wajib diisi
+  saat menuju diproses/dikirim.
+end note
+
+note right of UC_Trx
+  Harga & total dihitung ulang
+  dari database. Minimal 1 item,
+  stok dicek sebelum checkout.
+end note
+
+note right of UC_ManageProduct
+  CRUD + ubah status
+  Aktif / Nonaktif.
+end note
+@enduml

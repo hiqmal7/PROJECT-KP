@@ -1,0 +1,86 @@
+@startuml
+title Activity Diagram - Kasir (Transaksi POS)
+caption Modul Kasir - Pembuatan transaksi penjualan, pembayaran, dan penyerahan barang
+
+|Kasir|
+start
+:Buka menu "Kasir / Transaksi Baru";
+repeat
+    :Pilih produk dari katalog (cek stok);
+    :Tambahkan produk ke keranjang;
+    if (Atur jumlah item?) then (ya)
+        :Klik tombol + / - atau hapus item;
+    else (tidak)
+    endif
+    :Hitung ulang subtotal dan total real-time;
+repeat while (Tambah produk lagi?) is (ya) not (tidak)
+
+:Pilih jenis pengiriman;
+if (Diambil di toko?) then (ya)
+    :Status "Diambil di toko";
+else (dikirim)
+    :Isi nama penerima dan alamat;
+endif
+
+:Pilih metode pembayaran;
+if (Tunai?) then (ya)
+    :Masukkan nominal "Uang Dibayar" (Quick Cash / Pas / Reset C);
+    :Hitung uang kembalian;
+else (non-tunai / lainnya)
+endif
+
+:klik tombol Simpan;
+
+|Sistem|
+if (Produk aktif & stok cukup?) then (valid)
+    if (Uang tunai >= total?) then (ya)
+    else (kurang)
+        :Tampilkan pesan "Uang dibayar kurang";
+        |Kasir|
+        :Ulangi jumlah uang dibayar;
+        stop
+    endif
+    :Simpan transaksi + nomor invoice (INV-YYYYMMDD-N);
+    :Simpan detail produk;
+    if (Stok terkunci cukup?) then (ya)
+        :Kurangi stok tiap produk;
+        :Catat mutasi stok keluar;
+    else (tidak)
+        :Tampilkan pesan "Stok produk tidak mencukupi";
+        :Batalkan seluruh transaksi (rollback);
+        |Kasir|
+        :Ubah jumlah item;
+        stop
+    endif
+    if (Jenis "dikirim"?) then (ya)
+        :Buat data pengiriman (status Pending);
+    else (tidak)
+    endif
+    if (Jenis "diambil" & dipilih "sudah diambil"?) then (ya)
+        :Catat waktu pengambilan (picked_up_at);
+    else (tidak)
+    endif
+    :Redirect ke detail transaksi + pesan sukses;
+else (tidak valid)
+    :Tampilkan pesan "Produk tidak valid / stok tidak mencukupi";
+    :Kembali ke form keranjang;
+    stop
+endif
+
+|Kasir|
+:Lihat rincian transaksi;
+if (Cetak struk?) then (ya)
+    :Cetak / simpan struk;
+else (tidak)
+endif
+if (Pengiriman "diambil" & belum ditandai?) then (ya)
+    :klik "Tandai Sudah Diambil";
+    |Sistem|
+    :Simpan waktu pengambilan;
+    |Kasir|
+    stop
+else (tidak / sudah ditandai / dikirim)
+    stop
+endif
+
+@enduml

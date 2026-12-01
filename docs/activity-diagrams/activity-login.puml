@@ -1,0 +1,69 @@
+@startuml
+title Activity Diagram - Login dan Manajemen Sesi
+caption Modul Autentikasi (Login, Lupa Password, Reset Password, Logout)
+
+|Pengguna|
+start
+:Buka aplikasi / halaman login;
+:Input email dan password;
+:klik tombol Login;
+
+|Sistem|
+if (Akun dinonaktifkan?) then (ya)
+    :Tampilkan pesan "Akun ini dinonaktifkan. Hubungi owner";
+    |Pengguna|
+    :Ulangi input email;
+    stop
+else (tidak)
+endif
+
+if (Email dan password valid?) then (ya)
+    :Regenerasi sesi (session);
+    :Redirect ke Dashboard;
+    |Pengguna|
+    :Menggunakan aplikasi sesuai role;
+    if (Logout?) then (ya)
+        :klik tombol Logout;
+        |Sistem|
+        :Hapus sesi dan token CSRF;
+        :Redirect ke halaman Login;
+        stop
+    else (tidak)
+    endif
+else (tidak valid)
+    :Tampilkan pesan "Email atau password salah";
+    |Pengguna|
+    if (Lupa password?) then (ya)
+        :Buka halaman "Lupa Password";
+        :Input email;
+        |Sistem|
+        :Kirim tautan reset ke email;
+        if (Email terdaftar?) then (ya)
+            |Pengguna|
+            :Buka tautan reset dari email;
+            :Input password baru + konfirmasi;
+            |Sistem|
+            if (Password minimal 8 karakter & sama?) then (ya)
+                :Simpan password baru;
+                :Login otomatis;
+                :Redirect ke Dashboard;
+                stop
+            else (tidak)
+                :Tampilkan pesan validasi;
+                |Pengguna|
+                :Ulangi input password;
+                stop
+            endif
+        else (tidak terkirim)
+            :Tampilkan pesan "email tidak terdaftar";
+            |Pengguna|
+            :Ulangi input email;
+            stop
+        endif
+    else (tidak)
+        :Ulangi input login;
+        stop
+    endif
+endif
+
+@enduml

@@ -1,0 +1,51 @@
+@startuml "Sequence Diagram - Pengiriman oleh Pramuniaga"
+title Sequence Diagram - Proses Pengiriman (Pramuniaga)
+
+actor "Pramuniaga" as Pramuniaga
+participant "Browser/Client" as Browser
+participant "Route (web.php)" as Route
+participant "DeliveryController" as DeliveryController
+participant "Delivery Model" as Delivery
+participant "Transaction Model" as Transaction
+database "Database" as DB
+
+== Melihat Daftar Pengiriman ==
+Pramuniaga -> Browser: Akses menu "Pengiriman"
+Browser -> Route: GET /deliveries
+Route -> DeliveryController: index()
+DeliveryController -> Delivery: with('transaction.user')->get()
+Delivery -> DB: SELECT deliveries + transactions + users
+DB --> Delivery: List data pengiriman
+Delivery --> DeliveryController: Collection $deliveries
+DeliveryController -> Browser: View deliveries/index.blade.php
+Browser --> Pramuniaga: Tampilkan daftar pengiriman (status, penerima, alamat)
+
+== Melihat Detail Pengiriman ==
+Pramuniaga -> Browser: Klik "Detail" pengiriman
+Browser -> Route: GET /deliveries/{delivery}
+Route -> DeliveryController: show(Delivery $delivery)
+DeliveryController -> Delivery: load('transaction.details.product', 'transaction.user')
+Delivery -> DB: SELECT delivery + transaction + details + products + user
+DB --> Delivery: Data lengkap pengiriman
+Delivery --> DeliveryController: $delivery
+DeliveryController -> Browser: View deliveries/show.blade.php
+Browser --> Pramuniaga: Tampilkan detail pengiriman & form ubah status
+
+== Mengubah Status Pengiriman ==
+Pramuniaga -> Browser: Pilih status baru (pending / dikirim / selesai) & klik Simpan
+Browser -> Route: POST /deliveries/{delivery}/status
+Route -> DeliveryController: updateStatus(DeliveryStatusRequest $request, Delivery $delivery)
+DeliveryController -> DeliveryController: Validasi request (status harus valid)
+alt Status valid
+    DeliveryController -> Delivery: update(['status' => $request->status])
+    Delivery -> DB: UPDATE deliveries SET status = ...
+    DB --> Delivery: Berhasil
+    Delivery --> DeliveryController: Response sukses
+    DeliveryController -> Browser: redirect()->route('deliveries.show', $delivery)->with('success', ...)
+    Browser --> Pramuniaga: Tampilkan notifikasi sukses & status terbaru
+else Status tidak valid
+    DeliveryController -> Browser: redirect back dengan error validasi
+    Browser --> Pramuniaga: Tampilkan pesan error
+end
+
+@enduml

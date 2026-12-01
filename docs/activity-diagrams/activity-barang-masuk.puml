@@ -1,0 +1,42 @@
+@startuml
+title Activity Diagram - Barang Masuk (Pramuniaga)
+caption Modul Pramuniaga - Pencatatan stok masuk dari supplier
+
+|Pramuniaga|
+start
+:Buka "Barang Masuk Baru";
+repeat
+    :Pilih supplier;
+    :Pilih produk;
+    :Isi jumlah dan harga beli;
+    :Tambahkan item ke daftar;
+repeat while (Tambah produk lagi?) is (ya) not (tidak)
+
+:klik tombol Simpan;
+
+|Sistem|
+if (Supplier wajib & minimal 1 item & jumlah > 0 & harga >= 0?) then (valid)
+    :Buat header barang masuk + nomor invoice (SI-YYYYMMDD-N);
+    :Simpan detail tiap item;
+    if (Semua item valid?) then (ya)
+        :Tambah stok tiap produk;
+        :Catat mutasi stok masuk;
+        :Update total item;
+        :Redirect ke detail + pesan sukses;
+        |Pramuniaga|
+        :Lihat rincian barang masuk;
+        stop
+    else (tidak)
+        :Batalkan seluruh proses (rollback);
+        |Pramuniaga|
+        :Perbaiki data item;
+        stop
+    endif
+else (tidak valid)
+    :Tampilkan pesan validasi;
+    |Pramuniaga|
+    :Perbaiki form barang masuk;
+    stop
+endif
+
+@enduml

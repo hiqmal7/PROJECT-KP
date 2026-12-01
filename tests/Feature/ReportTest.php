@@ -1,0 +1,161 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\Role;
+use App\Http\Controllers\ReportController;
+use App\Models\Category;
+use App\Models\Delivery;
+use App\Models\Product;
+use App\Models\StockMovement;
+use App\Models\Transaction;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
+use Tests\TestCase;
+
+class ReportTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Route::middleware(['web', 'auth'])->get('/reports/sales', [ReportController::class, 'salesReport'])->name('reports.sales');
+        Route::middleware(['web', 'auth'])->get('/reports/inventory', [ReportController::class, 'inventoryReport'])->name('reports.inventory');
+        Route::middleware(['web', 'auth'])->get('/reports/stock-movements', [ReportController::class, 'stockMovementReport'])->name('reports.stock-movements');
+        Route::middleware(['web', 'auth'])->get('/reports/deliveries', [ReportController::class, 'deliveryReport'])->name('reports.deliveries');
+
+        app('router')->getRoutes()->refreshNameLookups();
+    }
+
+    private function makeUser(Role $role): User
+    {
+        return User::factory()->create(['role' => $role]);
+    }
+
+    private function makeProduct(int $stock = 10, int $safety = 5): Product
+    {
+        $category = Category::create(['name' => 'Kategori Test '.uniqid()]);
+
+        return Product::create([
+            'category_id' => $category->id,
+            'name' => 'Produk Test '.uniqid(),
+            'stock' => $stock,
+            'safety_stock_limit' => $safety,
+            'minimum_stock' => $safety,
+            'price' => 85000,
+            'unit' => 'sak',
+        ]);
+    }
+
+    private function makeTransaction(User $user, float $total = 100000): Transaction
+    {
+        return Transaction::create([
+            'user_id' => $user->id,
+            'invoice_number' => 'INV-TEST-'.uniqid(),
+            'total_price' => $total,
+            'payment_method' => 'cash',
+            'delivery_type' => 'diambil',
+        ]);
+    }
+
+    private function makeDelivery(User $user, string $status): Delivery
+    {
+        $transaction = $this->makeTransaction($user);
+
+        return $transaction->delivery()->create([
+            'recipient_name' => 'Budi',
+            'delivery_address' => 'Jl. Merdeka No. 1',
+            'status' => $status,
+        ]);
+    }
+
+    private function makeMovement(Product $product, User $user, string $type): void
+    {
+        StockMovement::create([
+            'product_id' => $product->id,
+            'user_id' => $user->id,
+            'type' => $type,
+            'quantity' => 5,
+            'stock_before' => 10,
+            'stock_after' => 15,
+            'reference_type' => 'App\Models\StockInDetail',
+            'reference_id' => 1,
+        ]);
+    }
+
+    public function test_laporan_penjualan_dengan_filter_tanggal(): void
+    {
+        $owner = $this->makeUser(Role::Owner);
+        $cashier = $this->makeUser(Role::Kasir);
+
+        $this->makeTransaction($cashier, 100000);
+        $old = $this->makeTransaction($cashier, 25000);
+        DB::table('transactions')->where('id', $old->id)->update(['created_at' => now()->subDays(5)]);
+
+        $response = $this->actingAs($owner)
+            ->get('/reports/sales?date_start='.now()->toDateString().'&date_end='.now()->toDateString());
+
+        $response->assertOk()
+            ->assertViewHas('summary', fn ($summary) => $summary['transactions'] === 1 && (float) $summary['revenue'] === 100000.0)
+            ->assertViewHas('dailySales', fn ($rows) => $rows->count() === 1);
+    }
+
+    public function test_laporan_ditolak_untuk_non_owner(): void
+    {
+        $cashier = $this->makeUser(Role::Kasir);
+
+        $this->actingAs($cashier)->get('/reports/sales')->assertForbidden();
+        $this->actingAs($cashier)->get('/reports/deliveries')->assertForbidden();
+    }
+
+    public function test_laporan_stok_menandai_produk_kritis(): void
+    {
+        $owner = $this->makeUser(Role::Owner);
+
+        $safe = $this->makeProduct(20, 10);
+        $critical = $this->makeProduct(5, 10);
+
+        $response = $this->actingAs($owner)->get('/reports/inventory');
+
+        $response->assertOk()
+            ->assertViewHas('products', fn ($products) => $products->count() === 2)
+            ->assertViewHas('criticalProducts', function ($criticalProducts) use ($safe, $critical) {
+                return $criticalProducts->count() === 1
+                    && $criticalProducts->contains('id', $critical->id)
+                    && ! $criticalProducts->contains('id', $safe->id);
+            });
+    }
+
+    public function test_laporan_mutasi_stok_filter_tipe(): void
+    {
+        $owner = $this->makeUser(Role::Owner);
+        $pramuniaga = $this->makeUser(Role::Pramuniaga);
+        $product = $this->makeProduct();
+
+        $this->makeMovement($product, $pramuniaga, 'in');
+        $this->makeMovement($product, $pramuniaga, 'out');
+
+        $response = $this->actingAs($owner)->get('/reports/stock-movements?type=in');
+
+        $response->assertOk()
+            ->assertViewHas('movements', fn ($movements) => $movements->count() === 1 && $movements->first()->type->value === 'in');
+    }
+
+    public function test_laporan_pengiriman_filter_status(): void
+    {
+        $owner = $this->makeUser(Role::Owner);
+        $cashier = $this->makeUser(Role::Kasir);
+
+        $pending = $this->makeDelivery($cashier, 'pending');
+        $this->makeDelivery($cashier, 'selesai');
+
+        $response = $this->actingAs($owner)->get('/reports/deliveries?status=pending');
+
+        $response->assertOk()
+            ->assertViewHas('deliveries', fn ($deliveries) => $deliveries->count() === 1 && $deliveries->first()->is($pending));
+    }
+}

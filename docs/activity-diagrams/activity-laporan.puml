@@ -1,0 +1,41 @@
+@startuml
+title Activity Diagram - Laporan (Owner)
+caption Modul Laporan - Penjualan, Inventori, Mutasi Stok, dan Pengiriman
+
+|Owner|
+start
+:Buka menu Laporan;
+if (Jenis laporan?) then (Laporan Penjualan)
+    :Isi filter rentang tanggal;
+    |Sistem|
+    :Hitung ringkasan (jumlah transaksi & total pendapatan);
+    :Kelompokkan penjualan per tanggal;
+    :Tampilkan tabel & ringkasan penjualan;
+    |Owner|
+    stop
+elseif (Laporan Inventori) then (ya)
+    |Sistem|
+    :Ambil semua produk + kategori;
+    :Tandai produk stok kritis (di bawah batas);
+    :Tampilkan daftar stok per produk;
+    |Owner|
+    stop
+elseif (Laporan Mutasi Stok) then (ya)
+    |Owner|
+    :Isi filter tanggal, tipe (masuk/keluar), dan produk;
+    |Sistem|
+    :Query mutasi sesuai filter;
+    :Tampilkan riwayat mutasi stok;
+    |Owner|
+    stop
+else (Laporan Pengiriman)
+    |Owner|
+    :Pilih filter status pengiriman;
+    |Sistem|
+    :Query pengiriman sesuai status;
+    :Tampilkan daftar pengiriman;
+    |Owner|
+    stop
+endif
+
+@enduml

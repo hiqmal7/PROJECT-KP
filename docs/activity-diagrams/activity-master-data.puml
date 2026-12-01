@@ -1,0 +1,90 @@
+@startuml
+title Activity Diagram - Master Data (Owner)
+caption Modul Owner - Pengelolaan Produk, Kategori, dan Supplier
+
+|Owner|
+start
+:Buka menu Master Data;
+if (Pilih entitas?) then (Kategori)
+    if (Aksi?) then (Tambah)
+        :Isi nama kategori + deskripsi;
+        |Sistem|
+        if (Nama unik?) then (ya)
+            :Simpan kategori baru;
+            |Owner|
+            stop
+        else (tidak)
+            :Tampilkan pesan validasi;
+            stop
+        endif
+    elseif (Edit) then (ya)
+        |Owner|
+        :Ubah nama / deskripsi;
+        |Sistem|
+        :Perbarui kategori;
+        |Owner|
+        stop
+    else (Hapus)
+        |Sistem|
+        if (Kategori masih berisi produk?) then (ya)
+            :Tampilkan pesan "tidak dapat dihapus";
+            stop
+        else (kosong)
+            :Hapus kategori;
+            stop
+        endif
+    endif
+elseif (Supplier) then (ya)
+    |Owner|
+    if (Aksi?) then (Tambah)
+        :Isi nama, kontak, alamat;
+        |Sistem|
+        :Simpan supplier baru;
+        |Owner|
+        stop
+    elseif (Edit) then (ya)
+        |Owner|
+        :Ubah data supplier;
+        |Sistem|
+        :Perbarui supplier;
+        |Owner|
+        stop
+    else (Hapus)
+        |Sistem|
+        if (Memiliki riwayat barang masuk?) then (ya)
+            :Tampilkan pesan "tidak dapat dihapus";
+            stop
+        else (tidak)
+            :Hapus supplier permanen;
+            stop
+        endif
+    endif
+else (Produk)
+    |Owner|
+    if (Aksi?) then (Tambah)
+        :Isi kategori, nama, stok, batas, harga, satuan;
+        |Sistem|
+        :Simpan produk (stok default 0 bila kosong);
+        |Owner|
+        stop
+    elseif (Edit) then (ya)
+        |Owner|
+        :Ubah data produk;
+        |Sistem|
+        :Perbarui produk;
+        |Owner|
+        stop
+    elseif (Nonaktifkan) then (ya)
+        |Sistem|
+        :Set produk tidak aktif (is_active = false);
+        |Owner|
+        stop
+    else (Aktifkan)
+        |Sistem|
+        :Set produk aktif kembali;
+        |Owner|
+        stop
+    endif
+endif
+
+@enduml

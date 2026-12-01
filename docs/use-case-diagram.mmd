@@ -1,0 +1,63 @@
+flowchart LR
+    subgraph Sistem["Sistem Aplikasi KAS-SAWARGI — Toko Bangunan Sawargi Jaya"]
+        UC_Login(("Masuk (Login)"))
+        UC_Logout(("Keluar (Logout)"))
+        UC_Dashboard(("Melihat Dashboard"))
+
+        UC_Trx(("Membuat Transaksi Penjualan (POS)"))
+        UC_DeliveryForm(("Mengisi Data Pengiriman"))
+        SYS_Decrease(("Mengurangi Stok & Mencatat Mutasi Keluar"))
+        UC_TrxIndex(("Melihat Riwayat Transaksi Sendiri"))
+        UC_TrxShow(("Melihat Detail Transaksi"))
+        UC_Receipt(("Mencetak Struk (80mm)"))
+
+        UC_StockIn(("Mencatat Barang Masuk"))
+        SYS_Increase(("Menambah Stok & Mencatat Mutasi Masuk"))
+        UC_StockInIndex(("Melihat Riwayat Barang Masuk"))
+        UC_StockInShow(("Melihat Detail Barang Masuk"))
+        UC_DeliveryStatus(("Memperbarui Status Pengiriman"))
+        UC_DeliveryView(("Melihat Pengiriman"))
+        UC_Movement(("Melihat Riwayat Mutasi Stok"))
+
+        UC_ManageProduct(("Mengelola Data Produk"))
+        UC_ManageCategory(("Mengelola Data Kategori"))
+        UC_ManageSupplier(("Mengelola Data Supplier"))
+        UC_RepSales(("Melihat Laporan Penjualan"))
+        UC_RepInventory(("Melihat Laporan Stok"))
+        UC_RepMovement(("Melihat Laporan Mutasi Stok"))
+        UC_RepDelivery(("Melihat Laporan Pengiriman"))
+    end
+
+    Auth["Pengguna Terautentikasi"] --> UC_Login
+    Auth --> UC_Logout
+    Auth --> UC_Dashboard
+
+    Kasir["Kasir"] --> UC_Trx
+    Kasir --> UC_TrxIndex
+
+    Pramuniaga["Pramuniaga"] --> UC_StockIn
+    Pramuniaga --> UC_StockInIndex
+    Pramuniaga --> UC_StockInShow
+    Pramuniaga --> UC_DeliveryStatus
+    Pramuniaga --> UC_DeliveryView
+    Pramuniaga --> UC_Movement
+
+    Owner["Owner"] --> UC_ManageProduct
+    Owner --> UC_ManageCategory
+    Owner --> UC_ManageSupplier
+    Owner --> UC_RepSales
+    Owner --> UC_RepInventory
+    Owner --> UC_RepMovement
+    Owner --> UC_RepDelivery
+    Owner --> UC_StockInIndex
+    Owner --> UC_StockInShow
+    Owner --> UC_DeliveryView
+    Owner --> UC_Movement
+
+    Kasir --> UC_TrxShow
+    Owner --> UC_TrxShow
+
+    UC_Trx -. "extend: jika jenis = dikirim" .-> UC_DeliveryForm
+    UC_Trx -. "include" .-> SYS_Decrease
+    UC_TrxShow -. "extend" .-> UC_Receipt
+    UC_StockIn -. "include" .-> SYS_Increase
