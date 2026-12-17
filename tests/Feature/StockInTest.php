@@ -153,4 +153,84 @@ class StockInTest extends TestCase
 
         $this->assertTrue(session('errors')->has('items.0.product_id'));
     }
+
+    public function test_filter_tanggal_barang_masuk_tidak_error_dan_nilai_filter_pertahan(): void
+    {
+        $owner = User::factory()->create(['role' => Role::Owner]);
+
+        $response = $this->actingAs($owner)->get('/stock-ins?date_from=2026-01-01&date_to=2026-12-31');
+
+        $response
+            ->assertOk()
+            ->assertSee('value="2026-01-01"', false)
+            ->assertSee('value="2026-12-31"', false);
+    }
+
+    public function test_filter_tanggal_tidak_valid_dan_kosong_tetap_aman_dan_pertahan(): void
+    {
+        $pramuniaga = User::factory()->create(['role' => Role::Pramuniaga]);
+
+        $this->actingAs($pramuniaga)
+            ->get('/stock-ins?date_from=bukan-tanggal&date_to=')
+            ->assertOk()
+            ->assertDontSee('value="bukan-tanggal"', false);
+
+        $this->actingAs($pramuniaga)->get('/stock-ins')->assertOk();
+    }
+
+    public function test_paginasi_barang_masuk_hanya_tampil_bila_minimal_sepuluh_data(): void
+    {
+        $user = User::factory()->create(['role' => Role::Pramuniaga]);
+        $supplier = Supplier::create(['name' => 'PT Paginasi Jaya']);
+        $product = $this->makeProduct($supplier, 500);
+
+        $catat = function () use ($user, $supplier, $product) {
+            $this->actingAs($user)->post('/stock-ins', [
+                'supplier_id' => $supplier->id,
+                'items' => [
+                    ['product_id' => $product->id, 'quantity' => 1, 'price' => 78000],
+                ],
+            ])->assertRedirect();
+        };
+
+        foreach (range(1, 9) as $index) {
+            $catat();
+        }
+
+        $this->actingAs($user)->get('/stock-ins')
+            ->assertOk()
+            ->assertDontSee('Navigasi Halaman', false);
+
+        $catat();
+
+        $this->actingAs($user)->get('/stock-ins')
+            ->assertOk()
+            ->assertSee('Navigasi Halaman', false);
+    }
+
+    public function test_nomor_urut_barang_masuk_ikuti_offset_halaman(): void
+    {
+        $user = User::factory()->create(['role' => Role::Pramuniaga]);
+        $supplier = Supplier::create(['name' => 'PT Nomor Urut Jaya']);
+        $product = $this->makeProduct($supplier, 500);
+
+        foreach (range(1, 11) as $index) {
+            $this->actingAs($user)->post('/stock-ins', [
+                'supplier_id' => $supplier->id,
+                'items' => [
+                    ['product_id' => $product->id, 'quantity' => 1, 'price' => 78000],
+                ],
+            ])->assertRedirect();
+        }
+
+        $this->actingAs($user)->get('/stock-ins')
+            ->assertOk()
+            ->assertSee('w-14 text-center">No</th>', false)
+            ->assertSee('class="text-center">1</td>', false)
+            ->assertDontSee('class="text-center">11</td>', false);
+
+        $this->actingAs($user)->get('/stock-ins?page=2')
+            ->assertOk()
+            ->assertSee('class="text-center">11</td>', false);
+    }
 }

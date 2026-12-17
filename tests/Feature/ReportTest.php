@@ -14,6 +14,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
+use ZipArchive;
 
 class ReportTest extends TestCase
 {
@@ -157,5 +158,169 @@ class ReportTest extends TestCase
 
         $response->assertOk()
             ->assertViewHas('deliveries', fn ($deliveries) => $deliveries->count() === 1 && $deliveries->first()->is($pending));
+    }
+
+    public function test_laporan_penjualan_paginasi_transaksi_tampil_bila_minimal_sepuluh_data(): void
+    {
+        $owner = $this->makeUser(Role::Owner);
+        $cashier = $this->makeUser(Role::Kasir);
+
+        foreach (range(1, 9) as $index) {
+            $this->makeTransaction($cashier, 100000 + $index);
+        }
+
+        $this->actingAs($owner)->get('/reports/sales')
+            ->assertOk()
+            ->assertDontSee('Navigasi Halaman', false);
+
+        $this->makeTransaction($cashier, 100000);
+
+        $this->actingAs($owner)->get('/reports/sales')
+            ->assertOk()
+            ->assertSee('Navigasi Halaman', false)
+            ->assertSee('aria-label="Navigasi Halaman" class="no-print"', false);
+    }
+
+    public function test_laporan_penjualan_paginasi_rekap_harian_dan_nomor_urut_ikuti_offset(): void
+    {
+        $owner = $this->makeUser(Role::Owner);
+        $cashier = $this->makeUser(Role::Kasir);
+
+        foreach (range(1, 11) as $index) {
+            $transaction = $this->makeTransaction($cashier, 50000);
+            DB::table('transactions')->where('id', $transaction->id)
+                ->update(['created_at' => now()->subDays(11 - $index)]);
+        }
+
+        $this->actingAs($owner)->get('/reports/sales')
+            ->assertOk()
+            ->assertSee('Navigasi Halaman', false)
+            ->assertViewHas('summary', fn ($summary) => $summary['transactions'] === 11)
+            ->assertViewHas('dailySales', fn ($rows) => $rows->total() === 11);
+
+        $this->actingAs($owner)->get('/reports/sales?daily_page=2')
+            ->assertOk()
+            ->assertViewHas('dailySales', fn ($rows) => $rows->currentPage() === 2 && $rows->firstItem() === 11 && $rows->count() === 1)
+            ->assertViewHas('summary', fn ($summary) => $summary['transactions'] === 11)
+            ->assertSee('>11</td>', false);
+    }
+
+    public function test_laporan_penjualan_nomor_transaksi_ikuti_offset_dan_ringkasan_tetap(): void
+    {
+        $owner = $this->makeUser(Role::Owner);
+        $cashier = $this->makeUser(Role::Kasir);
+
+        foreach (range(1, 12) as $index) {
+            $transaction = $this->makeTransaction($cashier, 100000 + $index);
+            DB::table('transactions')->where('id', $transaction->id)
+                ->update(['created_at' => now()->subSeconds(12 - $index)]);
+        }
+
+        $this->actingAs($owner)->get('/reports/sales')
+            ->assertOk()
+            ->assertViewHas('summary', fn ($summary) => $summary['transactions'] === 12)
+            ->assertViewHas('transactions', fn ($rows) => $rows->count() === 10 && $rows->firstItem() === 1)
+            ->assertDontSee('>11</td>', false);
+
+        $this->actingAs($owner)->get('/reports/sales?page=2')
+            ->assertOk()
+            ->assertViewHas('summary', fn ($summary) => $summary['transactions'] === 12)
+            ->assertViewHas('transactions', fn ($rows) => $rows->firstItem() === 11 && $rows->count() === 2)
+            ->assertSee('>11</td>', false);
+    }
+
+    public function test_unduh_excel_laporan_dalam_format_xlsx_dengan_hak_akses_owner(): void
+    {
+        $owner = $this->makeUser(Role::Owner);
+        $cashier = $this->makeUser(Role::Kasir);
+
+        $exports = [
+            '/reports/sales/export' => 'laporan-penjualan.xlsx',
+            '/reports/inventory/export' => 'laporan-stok.xlsx',
+            '/reports/stock-movements/export' => 'laporan-mutasi-stok.xlsx',
+            '/reports/deliveries/export' => 'laporan-pengiriman.xlsx',
+        ];
+
+        foreach ($exports as $uri => $filename) {
+            $response = $this->actingAs($owner)->get($uri);
+
+            $response->assertOk()
+                ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+                ->assertDownload($filename);
+
+            $content = $response->streamedContent();
+            $this->assertSame('PK', substr($content, 0, 2), $uri);
+
+            $path = tempnam(sys_get_temp_dir(), 'xlsx');
+            file_put_contents($path, $content);
+
+            $zip = new ZipArchive;
+            $this->assertTrue($zip->open($path) === true, $uri);
+            $this->assertNotFalse($zip->locateName('[Content_Types].xml'), $uri);
+            $this->assertNotFalse($zip->locateName('xl/workbook.xml'), $uri);
+            $this->assertNotFalse($zip->locateName('xl/styles.xml'), $uri);
+            $this->assertNotFalse($zip->locateName('xl/worksheets/sheet1.xml'), $uri);
+            $zip->close();
+            @unlink($path);
+
+            $this->actingAs($cashier)->get($uri)->assertForbidden();
+        }
+    }
+
+    public function test_unduh_excel_mengikuti_filter_laporan(): void
+    {
+        $owner = $this->makeUser(Role::Owner);
+        $cashier = $this->makeUser(Role::Kasir);
+
+        $today = $this->makeTransaction($cashier, 100000);
+        $old = $this->makeTransaction($cashier, 25000);
+        DB::table('transactions')->where('id', $old->id)->update(['created_at' => now()->subDays(5)]);
+
+        $salesSheets = $this->sheetContents(
+            $this->actingAs($owner)
+                ->get('/reports/sales/export?date_start='.now()->toDateString().'&date_end='.now()->toDateString())
+                ->assertOk()
+                ->streamedContent()
+        );
+
+        $this->assertStringContainsString($today->invoice_number, $salesSheets);
+        $this->assertStringNotContainsString($old->invoice_number, $salesSheets);
+
+        $pending = $this->makeDelivery($cashier, 'pending');
+        $selesai = $this->makeDelivery($cashier, 'selesai');
+
+        $deliverySheets = $this->sheetContents(
+            $this->actingAs($owner)
+                ->get('/reports/deliveries/export?status=pending')
+                ->assertOk()
+                ->streamedContent()
+        );
+
+        $this->assertStringContainsString($pending->transaction->invoice_number, $deliverySheets);
+        $this->assertStringNotContainsString($selesai->transaction->invoice_number, $deliverySheets);
+    }
+
+    private function sheetContents(string $xlsx): string
+    {
+        $path = tempnam(sys_get_temp_dir(), 'xlsx');
+        file_put_contents($path, $xlsx);
+
+        $zip = new ZipArchive;
+        $zip->open($path);
+
+        $contents = '';
+
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $name = $zip->getNameIndex($i);
+
+            if (str_starts_with((string) $name, 'xl/worksheets/')) {
+                $contents .= $zip->getFromIndex($i);
+            }
+        }
+
+        $zip->close();
+        @unlink($path);
+
+        return $contents;
     }
 }

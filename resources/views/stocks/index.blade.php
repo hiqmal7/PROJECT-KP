@@ -35,6 +35,7 @@
             <table class="table">
                 <thead>
                     <tr>
+                        <th class="w-14 text-center">No</th>
                         <th>Produk</th>
                         <th class="text-right">Tersedia</th>
                         <th class="text-right">Rusak</th>
@@ -48,6 +49,7 @@
                             $status = $product->stockStatus();
                         @endphp
                         <tr>
+                            <td class="text-center">{{ $products->firstItem() + $loop->index }}</td>
                             <td>
                                 <p class="font-medium text-ink-900">{{ $product->name }}</p>
                                 <p class="text-xs sm:text-sm text-slate-500 leading-relaxed">{{ $product->category?->name }} · {{ $product->unit }}</p>
@@ -70,7 +72,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="4">
+                            <td colspan="5">
                                 <x-empty-state icon="boxes" title="Belum ada produk terdaftar" message="Belum ada data produk untuk ditampilkan." />
                             </td>
                         </tr>
@@ -81,8 +83,10 @@
 
         <p class="mt-4 text-xs sm:text-sm text-slate-500 leading-relaxed">Barang rusak dicatat oleh Pramuniaga lewat menu Barang Rusak.</p>
 
-        <div class="mt-4">
-            {{ $products->links() }}
-        </div>
+        @if ($products->total() >= 10)
+            <div class="mt-4">
+                <x-pagination :paginator="$products" :show-info="false" />
+            </div>
+        @endif
     </x-card>
 @endsection

@@ -19,16 +19,26 @@
 
     <div>
         <label for="role" class="label">Role</label>
-        <select name="role" id="role" required class="input">
-            @foreach ($roles as $role)
-                <option value="{{ $role->value }}" {{ old('role', $user->role->value ?? '') === $role->value ? 'selected' : '' }}>
-                    {{ ucfirst($role->value) }}
-                </option>
-            @endforeach
-        </select>
-        @error('role')
-            <p class="mt-1.5 text-xs text-danger-600">{{ $message }}</p>
-        @enderror
+        @if (isset($user) && auth()->id() === $user->id)
+            <input type="hidden" name="role" value="{{ old('role', $user->role->value) }}">
+            <select id="role" disabled class="input opacity-60">
+                <option selected>{{ ucfirst($user->role->value) }}</option>
+            </select>
+            <p class="mt-1.5 text-xs sm:text-sm text-slate-500 leading-relaxed">
+                Role akun sendiri tidak dapat diubah.
+            </p>
+        @else
+            <select name="role" id="role" required class="input">
+                @foreach ($roles as $role)
+                    <option value="{{ $role->value }}" {{ old('role', $user->role->value ?? '') === $role->value ? 'selected' : '' }}>
+                        {{ ucfirst($role->value) }}
+                    </option>
+                @endforeach
+            </select>
+            @error('role')
+                <p class="mt-1.5 text-xs text-danger-600">{{ $message }}</p>
+            @enderror
+        @endif
     </div>
 
     <div>

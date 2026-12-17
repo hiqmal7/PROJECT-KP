@@ -307,4 +307,32 @@ class DamagedItemControllerTest extends TestCase
             ->assertDontSee('damage-modal', false)
             ->assertDontSee('Catatan rusak lama');
     }
+
+    public function test_nomor_urut_barang_rusak_ikuti_offset_halaman(): void
+    {
+        $owner = $this->makeUser('owner');
+        $product = $this->makeProduct();
+
+        foreach (range(1, 11) as $index) {
+            DamagedItem::create([
+                'product_id' => $product->id,
+                'user_id' => $owner->id,
+                'type' => StockMovementType::Rusak,
+                'quantity' => 1,
+                'stock_before' => 20,
+                'stock_after' => 19,
+                'notes' => 'Catatan nomor urut '.$index,
+            ]);
+        }
+
+        $this->actingAs($owner)->get('/damaged-items')
+            ->assertOk()
+            ->assertSee('w-14 text-center">No</th>', false)
+            ->assertSee('class="text-center">1</td>', false)
+            ->assertDontSee('class="text-center">11</td>', false);
+
+        $this->actingAs($owner)->get('/damaged-items?page=2')
+            ->assertOk()
+            ->assertSee('class="text-center">11</td>', false);
+    }
 }

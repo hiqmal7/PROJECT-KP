@@ -60,10 +60,11 @@
         @endforeach
     </div>
 
-    <div class="table-wrap">
+    <div class="table-wrap table-wrap-sticky">
         <table class="table">
             <thead>
                 <tr>
+                    <th class="w-14 text-center">No</th>
                     <th>Waktu</th>
                     <th>Produk</th>
                     <th>Jenis</th>
@@ -79,6 +80,7 @@
                         $quantityClass = $type->isIncoming() ? 'text-success-700' : 'text-ink-700';
                     @endphp
                     <tr>
+                        <td class="text-center">{{ $movements->firstItem() + $loop->index }}</td>
                         <td>
                             <p class="font-medium text-ink-900">{{ $movement->created_at->format('d/m/Y') }}</p>
                             <p class="text-xs sm:text-sm text-slate-500 leading-relaxed">{{ $movement->created_at->format('H:i') }}</p>
@@ -97,7 +99,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6">
+                        <td colspan="7">
                             <x-empty-state icon="arrow-down-up" title="Tidak ada mutasi"
                                 message="Tidak ada mutasi yang cocok dengan filter ini." />
                         </td>
@@ -108,6 +110,6 @@
     </div>
 
     <div class="mt-4">
-        {{ $movements->links() }}
+        <x-pagination :paginator="$movements" :show-info="false" />
     </div>
 @endsection

@@ -165,4 +165,71 @@ class DeliveryTest extends TestCase
         $delivery->refresh();
         $this->assertSame('pending', $delivery->status->value);
     }
+
+    public function test_filter_tanggal_pengiriman_tidak_error_dan_nilai_filter_pertahan(): void
+    {
+        $owner = User::factory()->create(['role' => Role::Owner]);
+        $this->makeDelivery();
+
+        $this->actingAs($owner)
+            ->get('/deliveries?date_from=2026-12-02&date_to=2026-12-31')
+            ->assertOk()
+            ->assertSee('value="2026-12-02"', false)
+            ->assertSee('value="2026-12-31"', false);
+    }
+
+    public function test_filter_tanggal_pengiriman_kosong_dan_tidak_valid_tetap_aman(): void
+    {
+        $owner = User::factory()->create(['role' => Role::Owner]);
+        $this->makeDelivery();
+
+        // Tombol Filter selalu mengirim date_from/date_to (kosong) — tidak boleh error.
+        $this->actingAs($owner)
+            ->get('/deliveries?status=pending&date_from=&date_to=')
+            ->assertOk()
+            ->assertSee('value="pending" selected', false);
+
+        $this->actingAs($owner)
+            ->get('/deliveries?date_from=bukan-tanggal&date_to=')
+            ->assertOk()
+            ->assertDontSee('value="bukan-tanggal"', false);
+    }
+
+    public function test_paginasi_pengiriman_hanya_tampil_bila_minimal_sepuluh_data(): void
+    {
+        $owner = User::factory()->create(['role' => Role::Owner]);
+
+        foreach (range(1, 9) as $index) {
+            $this->makeDelivery();
+        }
+
+        $this->actingAs($owner)->get('/deliveries')
+            ->assertOk()
+            ->assertDontSee('Navigasi Halaman', false);
+
+        $this->makeDelivery();
+
+        $this->actingAs($owner)->get('/deliveries')
+            ->assertOk()
+            ->assertSee('Navigasi Halaman', false);
+    }
+
+    public function test_nomor_urut_pengiriman_ikuti_offset_halaman(): void
+    {
+        $owner = User::factory()->create(['role' => Role::Owner]);
+
+        foreach (range(1, 11) as $index) {
+            $this->makeDelivery();
+        }
+
+        $this->actingAs($owner)->get('/deliveries')
+            ->assertOk()
+            ->assertSee('w-14 text-center">No</th>', false)
+            ->assertSee('class="text-center">1</td>', false)
+            ->assertDontSee('class="text-center">11</td>', false);
+
+        $this->actingAs($owner)->get('/deliveries?page=2')
+            ->assertOk()
+            ->assertSee('class="text-center">11</td>', false);
+    }
 }

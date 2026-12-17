@@ -74,7 +74,7 @@ class DamagedItemController extends Controller
             ->first();
 
         return view('damaged-items.index', [
-            'items' => $query->latest()->paginate(20)->withQueryString(),
+            'items' => $query->latest()->paginate(10)->withQueryString(),
             'products' => Product::active()->orderBy('name')->get(['id', 'name', 'stock', 'unit']),
             'stats' => [
                 'rusak' => (int) ($stats->rusak_quantity ?? 0),

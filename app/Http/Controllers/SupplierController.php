@@ -5,15 +5,33 @@ namespace App\Http\Controllers;
 use App\Http\Requests\SupplierRequest;
 use App\Models\Supplier;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 
 class SupplierController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View|JsonResponse
     {
-        return view('suppliers.index', [
-            'suppliers' => Supplier::withCount('stockIns')->orderBy('name')->paginate(20),
-        ]);
+        $search = $request->get('search', '');
+
+        $suppliers = Supplier::withCount('stockIns')
+            ->when($search, function ($query, $search) {
+                $query->where(function ($q) use ($search) {
+                    $q->where('name', 'like', "%{$search}%")
+                        ->orWhere('phone', 'like', "%{$search}%")
+                        ->orWhere('address', 'like', "%{$search}%");
+                });
+            })
+            ->orderBy('name')
+            ->paginate(10)
+            ->withQueryString();
+
+        if ($request->expectsJson()) {
+            return response()->json($suppliers);
+        }
+
+        return view('suppliers.index', compact('suppliers', 'search'));
     }
 
     public function create(): View

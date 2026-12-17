@@ -211,4 +211,22 @@ class ProductControllerTest extends TestCase
 
         $response->assertForbidden();
     }
+
+    public function test_index_search_ajax_mengembalikan_json(): void
+    {
+        Product::create([
+            'category_id' => $this->category()->id,
+            'supplier_id' => $this->supplier()->id,
+            'name' => 'Semen Portland',
+            'stock' => 10,
+            'safety_stock_limit' => 5,
+            'price' => 1000,
+            'unit' => 'sak',
+        ]);
+
+        $this->actingAs($this->user('owner'))
+            ->getJson('/products?search=Semen')
+            ->assertOk()
+            ->assertJsonPath('data.0.name', 'Semen Portland');
+    }
 }

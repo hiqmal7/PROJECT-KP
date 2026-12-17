@@ -26,6 +26,7 @@
             <p class="mt-1 text-xs sm:text-sm text-slate-500 leading-relaxed">Rekap pengiriman pada status tertentu.</p>
         </div>
         <div class="flex gap-2">
+            <x-button :href="route('reports.deliveries.export', request()->query())" variant="success" icon="download">Unduh Excel</x-button>
             <x-button type="button" variant="primary" icon="printer" onclick="window.print()">Cetak PDF</x-button>
             <x-button :href="route('dashboard')" variant="outline">Kembali</x-button>
         </div>
@@ -92,5 +93,7 @@
         </div>
 
         <p class="mt-6 text-xs text-right text-slate-500">Dicetak oleh {{ auth()->user()->name }} pada {{ now()->format('d/m/Y H:i') }}</p>
+
+        <x-pagination :paginator="$deliveries" :show-info="false" />
     </div>
 @endsection

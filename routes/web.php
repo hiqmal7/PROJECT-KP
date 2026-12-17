@@ -5,6 +5,7 @@ use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DamagedItemController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeliveryController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\StockController;
@@ -21,12 +22,12 @@ Route::get('/', function () {
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-    Route::post('/login', [AuthController::class, 'login']);
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
 
     Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->name('password.request');
-    Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])->name('password.email');
+    Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])->name('password.email')->middleware('throttle:3,1');
     Route::get('/reset-password/{token}', [AuthController::class, 'showResetPassword'])->name('password.reset');
-    Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('password.store');
+    Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('password.store')->middleware('throttle:3,1');
 });
 
 Route::middleware(['auth', 'active'])->group(function () {
@@ -36,6 +37,10 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     Route::middleware('role:owner')->group(function () {
         Route::get('/stok', [StockController::class, 'index'])->name('stocks.index');
+
+        // NOTIFIKASI TOP-BAR: khusus owner
+        Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+        Route::delete('/notifications/dismiss', [NotificationController::class, 'dismiss'])->name('notifications.dismiss');
     });
 
     // KASIR: transaksi POS
@@ -75,9 +80,13 @@ Route::middleware(['auth', 'active'])->group(function () {
     // LAPORAN: khusus owner
     Route::middleware('role:owner')->group(function () {
         Route::get('/reports/sales', [ReportController::class, 'salesReport'])->name('reports.sales');
+        Route::get('/reports/sales/export', [ReportController::class, 'salesExport'])->name('reports.sales.export');
         Route::get('/reports/inventory', [ReportController::class, 'inventoryReport'])->name('reports.inventory');
+        Route::get('/reports/inventory/export', [ReportController::class, 'inventoryExport'])->name('reports.inventory.export');
         Route::get('/reports/stock-movements', [ReportController::class, 'stockMovementReport'])->name('reports.stock-movements');
+        Route::get('/reports/stock-movements/export', [ReportController::class, 'stockMovementExport'])->name('reports.stock-movements.export');
         Route::get('/reports/deliveries', [ReportController::class, 'deliveryReport'])->name('reports.deliveries');
+        Route::get('/reports/deliveries/export', [ReportController::class, 'deliveryExport'])->name('reports.deliveries.export');
     });
 
     // DATA MASTER: khusus owner

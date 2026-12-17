@@ -37,7 +37,6 @@ class StockMovementController extends Controller
             $query->whereDate('created_at', '<=', $dateTo);
         }
 
-        // Jumlah tiap jenis mengikuti filter pencarian/tanggal, bukan filter jenis.
         $typeCounts = (clone $query)
             ->selectRaw('type, COUNT(*) as total')
             ->groupBy('type')
@@ -60,7 +59,7 @@ class StockMovementController extends Controller
         }
 
         return view('stock-movements.index', [
-            'movements' => $query->latest()->paginate(30)->withQueryString(),
+            'movements' => $query->latest()->paginate(10)->withQueryString(),
             'counts' => $counts,
             'jenis' => $jenis?->value,
             'search' => $search,

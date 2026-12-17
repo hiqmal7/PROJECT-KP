@@ -20,10 +20,51 @@
 
     <x-page-header title="Pengiriman" subtitle="Pantauan status pengiriman pelanggan." />
 
-    <div class="table-wrap">
+    {{-- Search & Filter --}}
+    <x-card class="no-print mb-6">
+        <form method="GET" action="{{ route('deliveries.index') }}" class="flex flex-wrap items-end gap-3">
+            <div class="relative min-w-[220px] flex-1">
+                <label for="search" class="label">Cari Invoice / Penerima</label>
+                <span class="pointer-events-none absolute bottom-0 left-3 flex h-11 items-center text-ink-400">
+                    <i data-lucide="search"></i>
+                </span>
+                <input type="text" name="search" id="search" value="{{ $search }}"
+                    placeholder="Nomor invoice atau nama penerima..." class="input h-11 pl-10">
+            </div>
+            <div class="w-40">
+                <label for="status" class="label">Status</label>
+                <select name="status" id="status" class="input h-11">
+                    <option value="">Semua Status</option>
+                    @foreach ($statusLabels as $value => $label)
+                        <option value="{{ $value }}" {{ $status === $value ? 'selected' : '' }}>
+                            {{ $label }}
+                        </option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label for="date_from" class="label">Dari Tanggal</label>
+                <input type="date" name="date_from" id="date_from" value="{{ $dateFrom?->toDateString() }}"
+                    class="input h-11">
+            </div>
+            <div>
+                <label for="date_to" class="label">Sampai Tanggal</label>
+                <input type="date" name="date_to" id="date_to" value="{{ $dateTo?->toDateString() }}"
+                    class="input h-11">
+            </div>
+            <div class="flex items-center gap-2">
+                <x-button type="submit" icon="filter" class="h-11">Filter</x-button>
+                <x-button :href="route('deliveries.index')" variant="outline" class="h-11">Reset</x-button>
+            </div>
+        </form>
+    </x-card>
+
+    {{-- Table --}}
+    <div class="table-wrap table-wrap-sticky">
         <table class="table">
             <thead>
                 <tr>
+                    <th class="w-14 text-center">No</th>
                     <th>No. Invoice</th>
                     <th>Penerima</th>
                     <th>Status</th>
@@ -35,6 +76,7 @@
             <tbody>
                 @forelse ($deliveries as $delivery)
                     <tr>
+                        <td class="text-center">{{ $deliveries->firstItem() + $loop->index }}</td>
                         <td class="font-medium text-ink-900">{{ $delivery->transaction->invoice_number }}</td>
                         <td>{{ $delivery->recipient_name }}</td>
                         <td>
@@ -51,9 +93,14 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6">
-                            <x-empty-state icon="truck" title="Belum ada pengiriman"
-                                message="Pengiriman dari transaksi bertipe Dikirim akan tampil di sini." />
+                        <td colspan="7">
+                            @if ($search || $status || $dateFrom || $dateTo)
+                                <x-empty-state icon="truck" title="Data tidak ditemukan"
+                                    message="Tidak ada pengiriman yang sesuai dengan filter Anda." />
+                            @else
+                                <x-empty-state icon="truck" title="Belum ada pengiriman"
+                                    message="Pengiriman dari transaksi bertipe Dikirim akan tampil di sini." />
+                            @endif
                         </td>
                     </tr>
                 @endforelse
@@ -61,7 +108,10 @@
         </table>
     </div>
 
-    <div class="mt-4">
-        {{ $deliveries->links() }}
-    </div>
+    {{-- Pagination --}}
+    @if ($deliveries->total() >= 10)
+        <div class="mt-4">
+            <x-pagination :paginator="$deliveries" :show-info="false" />
+        </div>
+    @endif
 @endsection

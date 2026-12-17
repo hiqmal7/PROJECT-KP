@@ -7,20 +7,25 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\Supplier;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class ProductController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): View|JsonResponse
     {
-        $search = $this->scalarQuery($request, 'q');
+        $search = $request->get('search', '');
 
         $products = Product::with(['category', 'supplier'])
             ->when($search, fn ($query) => $query->where('name', 'like', '%'.$search.'%'))
             ->orderBy('name')
-            ->paginate(15)
+            ->paginate(10)
             ->withQueryString();
+
+        if ($request->expectsJson()) {
+            return response()->json($products);
+        }
 
         return view('products.index', [
             'products' => $products,

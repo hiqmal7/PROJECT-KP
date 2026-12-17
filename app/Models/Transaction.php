@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\DeliveryType;
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -13,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 #[Fillable(['user_id', 'invoice_number', 'total_price', 'payment_method', 'paid_at', 'paid_by', 'delivery_type', 'notes'])]
 class Transaction extends Model
 {
-    use HasFactory;
+    use Auditable, HasFactory;
 
     /**
      * Get the attributes that should be cast.

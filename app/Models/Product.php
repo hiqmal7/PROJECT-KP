@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['category_id', 'supplier_id', 'name', 'stock', 'damaged_stock', 'safety_stock_limit', 'minimum_stock', 'price', 'unit', 'is_active'])]
 class Product extends Model
 {
-    use HasFactory;
+    use Auditable, HasFactory;
 
     public const UNITS = [
         'sak',

@@ -152,6 +152,40 @@ class UserManagementTest extends TestCase
         $this->assertTrue($owner->refresh()->is_active);
     }
 
+    public function test_owner_tidak_bisa_mengubah_role_akun_sendiri(): void
+    {
+        $owner = $this->owner();
+
+        $this->actingAs($owner)
+            ->put(route('users.update', $owner), [
+                'name' => $owner->name,
+                'email' => $owner->email,
+                'role' => 'kasir',
+                'password' => '',
+            ])
+            ->assertRedirect(route('users.edit', $owner))
+            ->assertSessionHas('error');
+
+        $this->assertSame(Role::Owner, $owner->refresh()->role);
+    }
+
+    public function test_owner_masih_bisa_edit_akun_sendiri_tanpa_mengubah_role(): void
+    {
+        $owner = $this->owner();
+
+        $this->actingAs($owner)
+            ->put(route('users.update', $owner), [
+                'name' => 'Owner Baru',
+                'email' => $owner->email,
+                'role' => 'owner',
+                'password' => '',
+            ])
+            ->assertRedirect(route('users.index'));
+
+        $this->assertSame('Owner Baru', $owner->refresh()->name);
+        $this->assertSame(Role::Owner, $owner->role);
+    }
+
     public function test_akun_nonaktif_tidak_bisa_login(): void
     {
         $kasir = User::factory()->create([

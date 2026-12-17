@@ -1,10 +1,26 @@
 @props([
     'title' => null,
     'subtitle' => null,
+    'breadcrumb' => null,
 ])
 
 <div class="mb-6 flex flex-wrap items-start justify-between gap-4">
-    <div>
+    <div class="min-w-0">
+        @if ($breadcrumb)
+            <nav class="mb-2 flex flex-wrap items-center gap-1.5 text-xs" aria-label="Breadcrumb">
+                @foreach ($breadcrumb as $crumb)
+                    @if (! empty($crumb['href']))
+                        <a href="{{ $crumb['href'] }}"
+                            class="font-medium text-slate-500 transition hover:text-accent-600">{{ $crumb['label'] }}</a>
+                    @else
+                        <span class="font-medium text-slate-900" aria-current="page">{{ $crumb['label'] }}</span>
+                    @endif
+                    @unless ($loop->last)
+                        <i data-lucide="chevron-right" class="h-3.5 w-3.5 text-slate-400"></i>
+                    @endunless
+                @endforeach
+            </nav>
+        @endif
         @if ($title)
             <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">{{ $title }}</h1>
         @endif

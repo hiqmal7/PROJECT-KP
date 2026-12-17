@@ -61,6 +61,14 @@ class UserController extends Controller
     {
         $data = $request->validated();
 
+        // Owner tidak boleh mengubah role akunnya sendiri agar tidak
+        // terkunci keluar dari hak akses owner (misal: sisa 1 owner).
+        if ($user->is($this->currentUser()) && $data['role'] !== $user->role->value) {
+            return redirect()
+                ->route('users.edit', $user)
+                ->with('error', 'Anda tidak dapat mengubah role akun sendiri.');
+        }
+
         // Password hanya diperbarui bila diisi (reset password manual oleh owner).
         if (empty($data['password'])) {
             unset($data['password']);

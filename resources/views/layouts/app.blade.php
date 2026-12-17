@@ -235,15 +235,125 @@
 
                     <div class="flex shrink-0 items-center gap-3">
                         @auth
-                            <div class="hidden items-center gap-2.5 sm:flex">
-                                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-accent-100 text-xs font-semibold text-accent-700">
-                                    {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
-                                </span>
-                                <div class="leading-tight">
-                                    <p class="max-w-[160px] truncate text-sm font-medium text-ink-900">{{ auth()->user()->name }}</p>
-                                    <p class="text-[11px] uppercase tracking-wide text-slate-500">{{ auth()->user()->role->value }}</p>
+                            {{-- Top-bar Owner: hanya lonceng notifikasi (Kasir/Pramuniaga tampil avatar & nama) --}}
+                            @unless (auth()->user()->isOwner())
+                                <div class="hidden items-center gap-2.5 sm:flex">
+                                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-accent-100 text-xs font-semibold text-accent-700">
+                                        {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
+                                    </span>
+                                    <div class="leading-tight">
+                                        <p class="max-w-[160px] truncate text-sm font-medium text-ink-900">{{ auth()->user()->name }}</p>
+                                        <p class="text-[11px] uppercase tracking-wide text-slate-500">{{ auth()->user()->role->value }}</p>
+                                    </div>
                                 </div>
-                            </div>
+                            @endunless
+
+                            @if (auth()->user()->isOwner())
+                                {{-- Tombol notifikasi khusus Owner (menggantikan badge role di pojok kanan atas) --}}
+                                <div class="relative" x-data="notificationBell()" @click.outside="close()" @keydown.escape.window="close()">
+                                    <button type="button"
+                                        @click="toggle()"
+                                        :aria-expanded="open"
+                                        aria-haspopup="true"
+                                        aria-label="Notifikasi"
+                                        class="relative rounded-lg border border-ink-200 p-2 text-ink-600 transition duration-200 hover:bg-ink-100 hover:text-ink-900 focus:outline-none focus:ring-2 focus:ring-accent-500">
+                                        <i data-lucide="bell" class="h-5 w-5"></i>
+                                        <span x-show="total > 0" x-cloak x-text="total > 99 ? '99+' : total"
+                                            class="absolute -right-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent-600 px-1 text-[10px] font-semibold leading-none text-white"></span>
+                                    </button>
+
+                                    <div x-show="open" x-cloak x-transition.opacity.duration.150ms
+                                        class="absolute right-0 z-50 mt-2 w-[calc(100vw-2rem)] max-w-sm overflow-hidden rounded-xl border border-ink-200 bg-surface shadow-xl">
+                                        <div class="flex items-center justify-between border-b border-ink-200 bg-ink-50/60 px-4 py-3">
+                                            <p class="text-sm font-semibold text-ink-900">Notifikasi</p>
+                                            <span x-show="total > 0" x-text="total + ' baru'" class="text-[11px] font-medium text-slate-500"></span>
+                                        </div>
+
+                                        <div class="max-h-80 overflow-y-auto overscroll-contain">
+                                            <template x-if="loading && !loaded">
+                                                <div class="flex items-center justify-center gap-2 px-4 py-8 text-slate-500">
+                                                    <i data-lucide="loader" class="h-5 w-5 animate-spin text-accent-600"></i>
+                                                    <span class="text-xs">Memuat notifikasi...</span>
+                                                </div>
+                                            </template>
+
+                                            <template x-if="!loading && total === 0">
+                                                <div class="flex flex-col items-center gap-2 px-4 py-8 text-center">
+                                                    <i data-lucide="bell-off" class="h-8 w-8 text-ink-300"></i>
+                                                    <p class="text-sm font-medium text-ink-900">Tidak ada notifikasi baru</p>
+                                                    <p class="text-xs text-slate-500">Stok dan aktivitas terkini aman.</p>
+                                                </div>
+                                            </template>
+
+                                            <template x-if="total > 0">
+                                                <div>
+                                                    <template x-if="notifications.low_stock.length">
+                                                        <div class="border-b border-ink-100">
+                                                            <p class="px-4 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Stok menipis</p>
+                                                            <template x-for="item in notifications.low_stock" :key="item.key">
+                                                                <div class="flex items-start gap-3 px-4 py-2.5 transition-colors hover:bg-ink-50">
+                                                                    <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-warning-500"></span>
+                                                                    <span class="min-w-0 flex-1">
+                                                                        <span class="block truncate text-sm font-medium text-ink-900" x-text="item.title"></span>
+                                                                        <span class="block text-xs text-slate-500" x-text="item.description"></span>
+                                                                    </span>
+                                                                    <button type="button" @click="dismiss('low_stock', item)"
+                                                                        :aria-label="'Hapus notifikasi ' + item.title"
+                                                                        class="shrink-0 rounded-md p-1 text-ink-400 transition-colors hover:bg-ink-100 hover:text-danger-600 focus:outline-none focus:ring-2 focus:ring-accent-500">
+                                                                        <i data-lucide="x" class="h-3.5 w-3.5"></i>
+                                                                    </button>
+                                                                </div>
+                                                            </template>
+                                                        </div>
+                                                    </template>
+
+                                                    <template x-if="notifications.damaged_recent.length">
+                                                        <div class="border-b border-ink-100">
+                                                            <p class="px-4 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Barang rusak / hilang</p>
+                                                            <template x-for="item in notifications.damaged_recent" :key="item.key">
+                                                                <div class="flex items-start gap-3 px-4 py-2.5 transition-colors hover:bg-ink-50">
+                                                                    <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-danger-600"></span>
+                                                                    <span class="min-w-0 flex-1">
+                                                                        <span class="block truncate text-sm font-medium text-ink-900" x-text="item.title"></span>
+                                                                        <span class="block text-xs text-slate-500" x-text="item.description"></span>
+                                                                        <span class="block text-[11px] text-slate-400" x-text="item.time"></span>
+                                                                    </span>
+                                                                    <button type="button" @click="dismiss('damaged_recent', item)"
+                                                                        :aria-label="'Hapus notifikasi ' + item.title"
+                                                                        class="shrink-0 rounded-md p-1 text-ink-400 transition-colors hover:bg-ink-100 hover:text-danger-600 focus:outline-none focus:ring-2 focus:ring-accent-500">
+                                                                        <i data-lucide="x" class="h-3.5 w-3.5"></i>
+                                                                    </button>
+                                                                </div>
+                                                            </template>
+                                                        </div>
+                                                    </template>
+
+                                                    <template x-if="notifications.activity.length">
+                                                        <div>
+                                                            <p class="px-4 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Aktivitas terbaru</p>
+                                                            <template x-for="item in notifications.activity" :key="item.key">
+                                                                <div class="flex items-start gap-3 px-4 py-2.5 transition-colors hover:bg-ink-50">
+                                                                    <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-accent-600"></span>
+                                                                    <span class="min-w-0 flex-1">
+                                                                        <span class="block truncate text-sm font-medium text-ink-900" x-text="item.title"></span>
+                                                                        <span class="block truncate text-xs text-slate-500" x-text="item.description"></span>
+                                                                        <span class="block text-[11px] text-slate-400" x-text="item.time"></span>
+                                                                    </span>
+                                                                    <button type="button" @click="dismiss('activity', item)"
+                                                                        :aria-label="'Hapus notifikasi ' + item.title"
+                                                                        class="shrink-0 rounded-md p-1 text-ink-400 transition-colors hover:bg-ink-100 hover:text-danger-600 focus:outline-none focus:ring-2 focus:ring-accent-500">
+                                                                        <i data-lucide="x" class="h-3.5 w-3.5"></i>
+                                                                    </button>
+                                                                </div>
+                                                            </template>
+                                                        </div>
+                                                    </template>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </div>
+                                </div>
+                            @endif
                         @endauth
                     </div>
                 </header>
@@ -291,5 +401,95 @@
                 });
             })();
         </script>
+
+        @if (auth()->check() && auth()->user()->isOwner())
+            <script>
+                // Komponen lonceng notifikasi top-bar (khusus Owner).
+                // Terdaftar pada alpine:init sebelum Alpine.start() di app.js.
+                document.addEventListener('alpine:init', () => {
+                    const dismissRoute = '{{ route('notifications.dismiss') }}';
+                    const csrfToken = '{{ csrf_token() }}';
+
+                    Alpine.data('notificationBell', () => ({
+                        open: false,
+                        loading: false,
+                        loaded: false,
+                        total: 0,
+                        notifications: { low_stock: [], damaged_recent: [], activity: [] },
+
+                        init() {
+                            this.load();
+                        },
+
+                        async load() {
+                            if (this.loading) return;
+                            this.loading = true;
+
+                            try {
+                                const response = await fetch('{{ route('notifications.index') }}', {
+                                    headers: {
+                                        'Accept': 'application/json',
+                                        'X-Requested-With': 'XMLHttpRequest',
+                                    },
+                                });
+
+                                if (!response.ok) throw new Error('HTTP ' + response.status);
+
+                                const data = await response.json();
+                                this.notifications = {
+                                    low_stock: data.low_stock ?? [],
+                                    damaged_recent: data.damaged_recent ?? [],
+                                    activity: data.activity ?? [],
+                                };
+                                this.total = data.total ?? 0;
+                                this.loaded = true;
+                            } catch (error) {
+                                console.error('Gagal memuat notifikasi:', error);
+                                this.total = 0;
+                            } finally {
+                                this.loading = false;
+                                this.$nextTick(() => window.LucideIcons?.initIcons());
+                            }
+                        },
+
+                        toggle() {
+                            this.open = !this.open;
+                            if (this.open && !this.loaded) this.load();
+                        },
+
+                        close() {
+                            this.open = false;
+                        },
+
+                        async dismiss(group, item) {
+                            try {
+                                const response = await fetch(dismissRoute, {
+                                    method: 'DELETE',
+                                    headers: {
+                                        'Accept': 'application/json',
+                                        'Content-Type': 'application/json',
+                                        'X-CSRF-TOKEN': csrfToken,
+                                        'X-Requested-With': 'XMLHttpRequest',
+                                    },
+                                    body: JSON.stringify({ key: item.key }),
+                                });
+
+                                if (!response.ok) throw new Error('HTTP ' + response.status);
+
+                                this.notifications[group] = this.notifications[group].filter((n) => n.key !== item.key);
+                                this.total = this.notifications.low_stock.length
+                                    + this.notifications.damaged_recent.length
+                                    + this.notifications.activity.length;
+                                this.$nextTick(() => window.LucideIcons?.initIcons());
+                            } catch (error) {
+                                console.error('Gagal menghapus notifikasi:', error);
+                            }
+                        },
+                    }));
+                });
+            </script>
+        @endif
+
+        @stack('scripts')
     </body>
 </html>

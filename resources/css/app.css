@@ -173,6 +173,10 @@
         @apply bg-danger-600 text-white shadow-card hover:bg-danger-700;
     }
 
+    .btn-success {
+        @apply bg-success-600 text-white shadow-card hover:bg-success-700;
+    }
+
     .btn-sm {
         @apply h-8 px-3 text-sm;
     }
@@ -247,6 +251,19 @@
 
     .table-wrap {
         @apply max-w-full overflow-x-auto rounded-card border border-ink-200 bg-surface shadow-card;
+    }
+
+    .table-wrap-sticky {
+        position: relative;
+    }
+
+    .table-wrap-sticky .table thead th {
+        @apply sticky top-0 bg-ink-50;
+        z-index: 10;
+    }
+
+    .table-wrap-print {
+        @apply block print:hidden;
     }
 
     .table {

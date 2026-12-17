@@ -97,4 +97,20 @@ class AuthTest extends TestCase
         $this->actingAs($kasir)->get('/reports/sales')->assertForbidden();
         $this->actingAs($kasir)->get('/stock-ins/create')->assertForbidden();
     }
+
+    public function test_pramuniaga_dilarang_membuka_stok_dan_pengguna(): void
+    {
+        $pramuniaga = $this->makeUser(Role::Pramuniaga);
+
+        $this->actingAs($pramuniaga)->get('/stok')->assertForbidden();
+        $this->actingAs($pramuniaga)->get('/users')->assertForbidden();
+    }
+
+    public function test_kasir_dilarang_membuka_mutasi_dan_pengiriman(): void
+    {
+        $kasir = $this->makeUser(Role::Kasir);
+
+        $this->actingAs($kasir)->get('/stock-movements')->assertForbidden();
+        $this->actingAs($kasir)->get('/deliveries')->assertForbidden();
+    }
 }

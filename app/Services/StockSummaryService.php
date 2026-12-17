@@ -2,9 +2,7 @@
 
 namespace App\Services;
 
-use App\Enums\StockMovementType;
 use App\Models\Product;
-use App\Models\StockMovement;
 use Illuminate\Database\Eloquent\Collection;
 
 class StockSummaryService
@@ -13,22 +11,19 @@ class StockSummaryService
      * Ringkasan stok bersama untuk Dashboard, Stok Barang, dan Laporan Stok.
      *
      * Barang tersedia  : total stok produk aktif saat ini.
-     * Barang rusak     : total kuantitas mutasi bertipe rusak (hilang tidak dihitung).
-     * Stok menipis     : produk aktif dengan minimum_stock > 0 dan stok <= minimum_stock.
+     * Barang rusak     : total kolom damaged_stock produk aktif (sumber kebenaran tunggal).
+     * Stok menipis     : produk aktif dengan stok <= minimum_stock (fallback ke safety_stock_limit).
      */
     public function getSummary(): array
     {
         $productStats = Product::query()
             ->active()
-            ->selectRaw('COALESCE(SUM(stock), 0) as available, COUNT(*) as product_count')
+            ->selectRaw('COALESCE(SUM(stock), 0) as available, COALESCE(SUM(damaged_stock), 0) as damaged, COUNT(*) as product_count')
             ->first();
 
         $available = (int) ($productStats->available ?? 0);
+        $damaged = (int) ($productStats->damaged ?? 0);
         $productCount = (int) ($productStats->product_count ?? 0);
-
-        $damaged = (int) StockMovement::query()
-            ->where('type', StockMovementType::Rusak->value)
-            ->sum('quantity');
 
         $lowStockCount = Product::query()->lowStock()->count();
 

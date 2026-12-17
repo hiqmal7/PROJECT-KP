@@ -183,4 +183,32 @@ class PagesTest extends TestCase
             $response->assertSee('Cetak PDF');
         }
     }
+
+    /**
+     * Regresi bug tabel kosong: script Alpine harus ikut ter-render
+     * (layout punya @stack('scripts')), memakai event alpine:init,
+     * dan input pencarian berada di dalam scope x-data.
+     */
+    public function test_master_data_pages_render_alpine_table_wiring(): void
+    {
+        $owner = $this->user('owner');
+
+        $pages = [
+            '/products' => 'productsTable',
+            '/categories' => 'categoriesTable',
+            '/suppliers' => 'suppliersTable',
+        ];
+
+        foreach ($pages as $path => $component) {
+            $html = $this->actingAs($owner)->get($path)->assertOk()->getContent();
+
+            $this->assertStringContainsString("Alpine.data('{$component}'", $html, $path);
+            $this->assertStringContainsString('alpine:init', $html, $path);
+            $this->assertMatchesRegularExpression(
+                '/x-data="'.$component.'\(\)"[\s\S]{0,1500}x-model="search"/',
+                $html,
+                $path
+            );
+        }
+    }
 }

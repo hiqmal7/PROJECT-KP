@@ -5,15 +5,29 @@ namespace App\Http\Controllers;
 use App\Http\Requests\CategoryRequest;
 use App\Models\Category;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 
 class CategoryController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View|JsonResponse
     {
-        return view('categories.index', [
-            'categories' => Category::withCount('products')->orderBy('name')->paginate(20),
-        ]);
+        $search = $request->get('search', '');
+
+        $categories = Category::withCount('products')
+            ->when($search, function ($query, $search) {
+                $query->where('name', 'like', "%{$search}%");
+            })
+            ->orderBy('name')
+            ->paginate(10)
+            ->withQueryString();
+
+        if ($request->expectsJson()) {
+            return response()->json($categories);
+        }
+
+        return view('categories.index', compact('categories', 'search'));
     }
 
     public function create(): View

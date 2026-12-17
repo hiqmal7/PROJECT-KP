@@ -115,7 +115,11 @@ class TransactionController extends Controller
     {
         $items = collect($data['items']);
 
-        $products = Product::whereIn('id', $items->pluck('product_id'))
+        // Lock produk yang akan dibeli untuk mencegah race condition (TOCTOU).
+        // Kunci baris produk sebelum cek stok dan sebelum create transaction.
+        $productIds = $items->pluck('product_id')->unique()->values()->all();
+        $products = Product::whereIn('id', $productIds)
+            ->lockForUpdate()
             ->get()
             ->keyBy('id');
 
@@ -194,8 +198,49 @@ class TransactionController extends Controller
 
     private function generateInvoiceNumber(): string
     {
-        $count = Transaction::whereDate('created_at', today())->count() + 1;
+        $today = now()->toDateString(); // Y-m-d for database
+        $dateForInvoice = now()->format('Ymd'); // Ymd for invoice number
+        $driver = DB::getDriverName();
 
-        return 'INV-'.now()->format('Ymd').'-'.str_pad((string) $count, 6, '0', STR_PAD_LEFT);
+        return DB::transaction(function () use ($today, $dateForInvoice, $driver) {
+            if ($driver === 'mysql') {
+                // MySQL: Use INSERT ... ON DUPLICATE KEY UPDATE for atomic upsert
+                DB::statement("
+                    INSERT INTO invoice_sequences (type, date, sequence, created_at, updated_at)
+                    VALUES ('transaction', ?, 1, NOW(), NOW())
+                    ON DUPLICATE KEY UPDATE
+                        sequence = sequence + 1,
+                        updated_at = NOW()
+                ", [$today]);
+            } else {
+                // SQLite: Use a simpler approach for testing (no concurrent requests in tests)
+                // First try to increment existing sequence
+                $updated = DB::table('invoice_sequences')
+                    ->where('type', 'transaction')
+                    ->where('date', $today)
+                    ->increment('sequence');
+
+                if (! $updated) {
+                    // No existing row, insert new one
+                    DB::table('invoice_sequences')->insert([
+                        'type' => 'transaction',
+                        'date' => $today,
+                        'sequence' => 1,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+            }
+
+            // Get the updated sequence value
+            $sequence = DB::table('invoice_sequences')
+                ->where('type', 'transaction')
+                ->where('date', $today)
+                ->first();
+
+            $seq = $sequence->sequence;
+
+            return 'INV-'.$dateForInvoice.'-'.str_pad((string) $seq, 6, '0', STR_PAD_LEFT);
+        });
     }
 }

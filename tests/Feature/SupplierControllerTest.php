@@ -100,4 +100,14 @@ class SupplierControllerTest extends TestCase
 
         $response->assertForbidden();
     }
+
+    public function test_index_search_ajax_mengembalikan_json(): void
+    {
+        Supplier::create(['name' => 'PT Maju Jaya']);
+
+        $this->actingAs($this->user('owner'))
+            ->getJson('/suppliers?search=Maju')
+            ->assertOk()
+            ->assertJsonPath('data.0.name', 'PT Maju Jaya');
+    }
 }

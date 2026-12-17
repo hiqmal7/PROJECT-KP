@@ -35,15 +35,23 @@ class StockDamageTest extends TestCase
 
     private function makeMovement(Product $product, User $user, StockMovementType $type, int $quantity = 1, ?string $note = null): StockMovement
     {
-        return StockMovement::create([
+        $movement = StockMovement::create([
             'product_id' => $product->id,
             'user_id' => $user->id,
             'type' => $type,
             'quantity' => $quantity,
-            'stock_before' => 10,
-            'stock_after' => 10,
+            'stock_before' => $product->stock,
+            'stock_after' => $product->stock - $quantity,
             'note' => $note,
         ]);
+
+        // Update product stock and damaged_stock (for Rusak type)
+        $product->decrement('stock', $quantity);
+        if ($type === StockMovementType::Rusak) {
+            $product->increment('damaged_stock', $quantity);
+        }
+
+        return $movement;
     }
 
     public function test_ringkasan_stok_barang_memakai_mutasi_rusak_dan_minimum(): void
@@ -58,7 +66,7 @@ class StockDamageTest extends TestCase
 
         $response->assertOk()
             ->assertViewHas('summary', function (array $summary) {
-                return $summary['available'] === 5
+                return $summary['available'] === 0
                     && $summary['damaged'] === 2
                     && $summary['low_stock_count'] === 1
                     && $summary['product_count'] === 1;
@@ -119,6 +127,25 @@ class StockDamageTest extends TestCase
             });
     }
 
+    public function test_paginasi_stok_barang_hanya_tampil_bila_minimal_sepuluh_data(): void
+    {
+        $owner = $this->makeUser(Role::Owner);
+
+        foreach (range(1, 9) as $index) {
+            $this->makeProduct(20, 0, 'Produk Kurang Sepuluh '.$index);
+        }
+
+        $this->actingAs($owner)->get('/stok')
+            ->assertOk()
+            ->assertDontSee('Navigasi Halaman', false);
+
+        $this->makeProduct(20, 0, 'Produk Cukup Sepuluh');
+
+        $this->actingAs($owner)->get('/stok')
+            ->assertOk()
+            ->assertSee('Navigasi Halaman', false);
+    }
+
     public function test_pencarian_produk_di_mutasi_stok(): void
     {
         $owner = $this->makeUser(Role::Owner);
@@ -168,5 +195,44 @@ class StockDamageTest extends TestCase
         $this->actingAs($owner)->get('/dashboard')
             ->assertOk()
             ->assertViewHas('lowStockProducts', fn ($products) => $products->count() === 5);
+    }
+
+    public function test_nomor_urut_mutasi_stok_ikuti_offset_halaman(): void
+    {
+        $owner = $this->makeUser(Role::Owner);
+        $product = $this->makeProduct();
+
+        foreach (range(1, 11) as $index) {
+            $this->makeMovement($product, $owner, StockMovementType::In, 1);
+        }
+
+        $this->actingAs($owner)->get('/stock-movements')
+            ->assertOk()
+            ->assertSee('w-14 text-center">No</th>', false)
+            ->assertSee('class="text-center">1</td>', false)
+            ->assertDontSee('class="text-center">11</td>', false);
+
+        $this->actingAs($owner)->get('/stock-movements?page=2')
+            ->assertOk()
+            ->assertSee('class="text-center">11</td>', false);
+    }
+
+    public function test_nomor_urut_stok_barang_ikuti_offset_halaman(): void
+    {
+        $owner = $this->makeUser(Role::Owner);
+
+        foreach (range(1, 16) as $index) {
+            $this->makeProduct(20, 0, 'Produk Nomor '.$index);
+        }
+
+        $this->actingAs($owner)->get('/stok')
+            ->assertOk()
+            ->assertSee('w-14 text-center">No</th>', false)
+            ->assertSee('class="text-center">1</td>', false)
+            ->assertDontSee('class="text-center">16</td>', false);
+
+        $this->actingAs($owner)->get('/stok?page=2')
+            ->assertOk()
+            ->assertSee('class="text-center">16</td>', false);
     }
 }

@@ -121,4 +121,14 @@ class CategoryControllerTest extends TestCase
         $this->assertStringNotContainsString('name="products_count"', $html);
         $this->assertStringNotContainsString('Jumlah Produk', $html);
     }
+
+    public function test_index_search_ajax_mengembalikan_json(): void
+    {
+        Category::create(['name' => 'Semen Roda']);
+
+        $this->actingAs($this->user('owner'))
+            ->getJson('/categories?search=Semen')
+            ->assertOk()
+            ->assertJsonPath('data.0.name', 'Semen Roda');
+    }
 }

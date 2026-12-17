@@ -140,10 +140,11 @@
             @endforeach
         </div>
 
-        <div class="table-wrap">
+        <div class="table-wrap table-wrap-sticky">
             <table class="table">
                 <thead>
                     <tr>
+                        <th class="w-14 text-center">No</th>
                         <th>Waktu</th>
                         <th>Nama Produk</th>
                         <th>Kategori</th>
@@ -159,6 +160,7 @@
                 <tbody>
                     @forelse ($items as $item)
                         <tr>
+                            <td class="text-center">{{ $items->firstItem() + $loop->index }}</td>
                             <td>
                                 <p class="font-medium text-ink-900">{{ $item->created_at->format('d/m/Y') }}</p>
                                 <p class="text-xs sm:text-sm text-slate-500 leading-relaxed">{{ $item->created_at->format('H:i') }}</p>
@@ -190,9 +192,14 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="{{ auth()->user()->isOwner() ? 8 : 7 }}">
-                                <x-empty-state icon="alert-triangle" title="Belum ada catatan"
-                                    message="Belum ada catatan barang rusak atau hilang yang cocok dengan filter ini." />
+                            <td colspan="{{ auth()->user()->isOwner() ? 9 : 8 }}">
+                                @if ($search || $type || $dateFrom || $dateTo)
+                                    <x-empty-state icon="alert-triangle" title="Data tidak ditemukan"
+                                        message="Belum ada catatan barang rusak atau hilang yang cocok dengan filter ini." />
+                                @else
+                                    <x-empty-state icon="alert-triangle" title="Belum ada catatan"
+                                        message="Belum ada catatan barang rusak atau hilang." />
+                                @endif
                             </td>
                         </tr>
                     @endforelse
@@ -200,9 +207,11 @@
             </table>
         </div>
 
-        <div class="mt-4">
-            {{ $items->links() }}
-        </div>
+        @if ($items->total() >= 10)
+            <div class="mt-4">
+                <x-pagination :paginator="$items" :show-info="false" />
+            </div>
+        @endif
 
         @if (auth()->user()->isPramuniaga())
             <div id="damaged-item-modal" class="modal-overlay" x-show="open" x-cloak x-transition.opacity

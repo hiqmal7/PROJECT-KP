@@ -90,4 +90,45 @@ document.addEventListener('click', (event) => {
 
 window.Alpine = Alpine;
 
+Alpine.data('selectFilter', (options, selected = '') => ({
+    q: '',
+    selected: String(selected ?? ''),
+
+    get filtered() {
+        const query = this.q.trim().toLowerCase();
+        const entries = Object.entries(options ?? {}).map(([value, label]) => ({
+            value: String(value),
+            label: String(label),
+        }));
+
+        if (!query) {
+            return entries;
+        }
+
+        return entries.filter(
+            (opt) => opt.value === this.selected || opt.label.toLowerCase().includes(query)
+        );
+    },
+}));
+
+Alpine.data('priceInput', (initial = '') => ({
+    raw: String(initial ?? ''),
+    display: '',
+
+    init() {
+        const parsed = parseFloat(String(this.raw).replace(/[^\d.]/g, ''));
+        this.raw = Number.isFinite(parsed) ? String(Math.floor(parsed)) : '';
+        this.display = this.format(this.raw);
+    },
+
+    format(digits) {
+        return String(digits).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    },
+
+    onInput(event) {
+        this.raw = event.target.value.replace(/\D/g, '');
+        this.display = this.format(this.raw);
+    },
+}));
+
 Alpine.start();
